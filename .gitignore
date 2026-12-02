@@ -1,4 +1,5 @@
 *test
+*test.py
 *test.sh
 *test.ipynb
 *test.R
@@ -6,3 +7,4 @@
 *05_DKT_stats.sh
 *07c_slurm.sh
 Rplots.pdf
+seaad/*

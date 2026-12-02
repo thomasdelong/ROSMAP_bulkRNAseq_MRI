@@ -4,6 +4,7 @@ library(limma)
 library(edgeR)
 library(here)
 library(yaml)
+library(ggrastr)
 
 env <- read_yaml(here::here("01_environment.yml"))
 scratch_path <- env$paths$scratch
@@ -44,11 +45,11 @@ rho <- cor(genes$t_vol, genes$t_cog, method = "spearman")
 p <- ggplot(genes, aes(t_vol, t_cog)) +
   geom_hline(yintercept = 0, color = "grey70", linewidth = 0.3) +
   geom_vline(xintercept = 0, color = "grey70", linewidth = 0.3) +
-  geom_point_rast(aes(color = "#33538d"), size = 0.4, alpha = 0.4) +
-  geom_smooth(method = "lm", se = FALSE, color = "#33538d", linewidth = 0.5, linetype = 'dashed') +
+  geom_point_rast(color = "#33538d", size = 0.4, alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linewidth = 0.5, linetype = 'dashed') +
   #guides(color = guide_legend(override.aes = list(size = 2, alpha = 1))) +
   annotate("text", x = -Inf, y = Inf, hjust = -0.1, vjust = 1.5, label = paste0("Spearman's rho = ", rho)) +
   labs(x = "t, middle temporal volume", y = "t, global cognition (last visit)") +
-  theme_classic() +
+  theme_minimal() +
   theme(legend.position = "bottom")
-ggsave(file.path(scratch_path, "figures", "main", "07f_tc_volume_vs_cog_genes.pdf"), p, width = 5, height = 4)
+ggsave(file.path(scratch_path, "figures", "main", "07f_tc_volume_vs_cog_genes.svg"), p, width = 7, height = 4, device = svglite::svglite)

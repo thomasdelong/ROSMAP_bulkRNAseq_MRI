@@ -74,7 +74,7 @@ for (tissue in top_gene_per_region$RNA_region) {
   tt <- top_tts[[tissue]]
   plot_color <- parcel$color
 
-  labeled <- tt %>% inner_join(genes_to_label, by = "X")
+  labeled <- tt %>% filter(X == parcel$gene_id)
 
   p <- ggplot(tt, aes(x = logFC, y = -log10(P.Value))) +
     geom_point_rast(aes(color = BH_1), raster.dpi = 600) +
@@ -86,12 +86,14 @@ for (tissue in top_gene_per_region$RNA_region) {
     theme(panel.grid.major = element_blank(),
           panel.grid.minor = element_blank(),
           panel.border = element_blank()) +
-    geom_text_repel(data = labeled, aes(label = name),
-                    show.legend = FALSE, box.padding = 0.75, max.overlaps = Inf) +
+    # geom_text_repel(data = labeled, aes(label = name),
+    #                 show.legend = FALSE, box.padding = 0.75, max.overlaps = Inf) +
+    geom_point(data = labeled, shape = 21, size = 3, stroke = 1,
+               color = "black", fill = NA) +
     ggtitle(paste(parcel$RNA_region_upper, parcel$dkt_region, parcel$mri_feature_name))
 
   volcano_plots[[tissue]] <- p
-  ggsave(file.path(out_dir, paste0("09c_volcano_", tissue, ".pdf")), p, width = 5, height = 4)
+  ggsave(file.path(out_dir, paste0("09c_volcano_", tissue, ".svg")), p, width = 5, height = 4, device = svglite::svglite)
 }
 
 # data for scatter plots
@@ -140,5 +142,5 @@ for (i in seq_len(nrow(top_gene_per_region))) {
           panel.grid.minor = element_blank(),
           panel.border = element_blank())
   scatter_plots[[g$gene]] <- p
-  ggsave(file.path(out_dir, paste0("09c_scatter_", g$RNA_region, "_", g$gene, ".pdf")), p, width = 5, height = 4)
+  ggsave(file.path(out_dir, paste0("09c_scatter_", g$RNA_region, "_", g$gene, ".svg")), p, width = 5, height = 4, device = svglite::svglite)
 }
