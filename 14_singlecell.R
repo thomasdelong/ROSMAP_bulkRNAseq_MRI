@@ -24,7 +24,7 @@ neuron_subclasses <- c("Chandelier", "L2/3 IT", "L4 IT", "L5 ET", "L5 IT", "L5/6
 non_neuron_subclasses <- c("Astrocyte", "Endothelial", "Microglia-PVM",
                            "Oligodendrocyte", "OPC", "VLMC")
 
-# a random color per subclass (fixed seed so it's the same every run)
+# subclass colors
 set.seed(14)
 all_subclasses <- c(neuron_subclasses, non_neuron_subclasses)
 subclass_colors <- setNames(sample(scales::hue_pal()(length(all_subclasses))), all_subclasses)
@@ -52,7 +52,7 @@ donor_cogdx <- tibble(Donor = unique(as.character(green_raw$Donor))) %>%
          projid = if_else(projid_direct %in% rosmaster$projid, projid_direct,
                           id_map$projid[match(Donor, id_map$individualID)])) %>%
   left_join(rosmaster, by = "projid") %>%
-  transmute(Donor,
+  transmute(Donor, projid,
             Diagnosis = factor(case_when(cogdx == 4 ~ "Case", cogdx == 1 ~ "Control"),
                                levels = c("Control", "Case")))
 print(table(donor_cogdx$Diagnosis, useNA = "ifany"))
@@ -273,3 +273,68 @@ without_l23_effect <- broom::tidy(lm(donor_mean_umi ~ Diagnosis + Age + Sex, dat
 bind_rows(all_nuclei = overall_effect, without_L23_IT = without_l23_effect, .id = "nuclei") %>%
   print() %>%
   write_csv(file.path(out_data, "14_umi_per_nucleus_with_without_L23IT.csv"))
+
+# subclass umi per nucleus vs neuronal index
+dlpfc_index <- read.csv(file.path(scratch_path, "processed_data/mgp/mgp_estimates.csv")) %>%
+  filter(region == "dlpfc") %>%
+  mutate(neuronal_index = as.numeric(scale(neuron)) - as.numeric(scale(nonneuron)),
+         projid = as.character(as.integer(projid))) %>%
+  group_by(projid) %>%
+  summarize(neuronal_index = mean(neuronal_index), .groups = "drop")
+
+# standardized beta: SD of the index per SD of the subclass's UMIs per nucleus
+subclass_vs_index <- donor_subclass %>%
+  filter(n_cells >= min_cells_for_mean) %>%
+  left_join(distinct(donor_cogdx, Donor, projid), by = "Donor") %>%
+  inner_join(dlpfc_index, by = "projid") %>%
+  group_by(Subclass) %>%
+  filter(n() >= 2 * min_donors_per_group) %>%
+  group_modify(~ broom::tidy(lm(scale(neuronal_index) ~ scale(mean_umi) + Age + Sex, data = .x),
+                             conf.int = TRUE) %>%
+                 filter(term == "scale(mean_umi)") %>%
+                 mutate(n_donors = nrow(.x))) %>%
+  ungroup() %>%
+  select(Subclass, estimate, conf_low = conf.low, conf_high = conf.high, p = p.value, n_donors) %>%
+  left_join(mean_cells, by = "Subclass") %>%
+  mutate(p_adj = p.adjust(p, method = "BH"))
+print(arrange(subclass_vs_index, desc(estimate)), n = Inf)
+write_csv(subclass_vs_index, file.path(out_data, "14_subclass_umi_vs_neuronal_index.csv"))
+
+subclass_vs_index_plot <- ggplot(subclass_vs_index,
+                                 aes(x = reorder(Subclass, estimate), y = estimate)) +
+  geom_hline(yintercept = 0, color = "steelblue") +
+  geom_linerange(aes(ymin = conf_low, ymax = conf_high)) +
+  geom_point(aes(size = mean_cells)) +
+  labs(x = "Subclass", y = "Bulk neuronal index (SD)\nper SD of UMIs per nucleus",
+       size = "Mean cells per donor:") +
+  plot_theme +
+  theme(legend.key.width = unit(0.8, "cm"))
+ggsave(file.path(out_figs, "14_subclass_umi_vs_neuronal_index.svg"), subclass_vs_index_plot,
+       width = 10, height = 6, device = svg)
+
+contrib_vs_index <- umi_contrib %>%
+  left_join(distinct(donor_cogdx, Donor, projid), by = "Donor") %>%
+  inner_join(dlpfc_index, by = "projid") %>%
+  group_by(Subclass) %>%
+  group_modify(~ broom::tidy(lm(scale(neuronal_index) ~ scale(umi_contrib) + Age + Sex, data = .x),
+                             conf.int = TRUE) %>%
+                 filter(term == "scale(umi_contrib)") %>%
+                 mutate(n_donors = nrow(.x))) %>%
+  ungroup() %>%
+  select(Subclass, estimate, conf_low = conf.low, conf_high = conf.high, p = p.value, n_donors) %>%
+  left_join(mean_cells, by = "Subclass") %>%
+  mutate(p_adj = p.adjust(p, method = "BH"))
+print(arrange(contrib_vs_index, desc(estimate)), n = Inf)
+write_csv(contrib_vs_index, file.path(out_data, "14_subclass_contrib_vs_neuronal_index.csv"))
+
+contrib_vs_index_plot <- ggplot(contrib_vs_index,
+                                aes(x = reorder(Subclass, estimate), y = estimate)) +
+  geom_hline(yintercept = 0, color = "steelblue") +
+  geom_linerange(aes(ymin = conf_low, ymax = conf_high)) +
+  geom_point(aes(size = mean_cells)) +
+  labs(x = "Subclass", y = "Bulk neuronal index (SD) per SD of\nsubclass UMIs / all nuclei",
+       size = "Mean cells per donor:") +
+  plot_theme +
+  theme(legend.key.width = unit(0.8, "cm"))
+ggsave(file.path(out_figs, "14_subclass_contrib_vs_neuronal_index.svg"), contrib_vs_index_plot,
+       width = 10, height = 6, device = svg)

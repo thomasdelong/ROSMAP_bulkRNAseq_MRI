@@ -53,9 +53,10 @@ for (cell in unique(seaad_classlevel_topn$subclass)){
 
 ##loop through parcels and get NES for each cell type
 for (rna_region in regions){
-    toptables <- list.files(paste0(tt_dir,tissue_abbreviations[[rna_region]]))
+    toptables <- list.files(paste0(tt_dir,tissue_abbreviations[[rna_region]]),pattern = "\\.csv$")
     for (tt in toptables){
         #extract region and feature from file name
+        message(rna_region, " | ", tt)
         reg <- strsplit(tt,'.', fixed = TRUE)[[1]][[1]]
         feat <- strsplit(tt,'.', fixed = TRUE)[[1]][[2]]
         #read tt and rank genes
@@ -100,9 +101,12 @@ for (rna_region in regions){
         }
 
         if (reg == reference_parcel && feat == reference_feature){
-            plot <- plotGseaTable(seaad_classlevel_topn_lists, generankings, GSEAresult)
+                nes_order <- GSEAresult %>%
+                    arrange(desc(NES)) %>%
+                    pull(pathway)
+            plot <- plotGseaTable(pathways = seaad_classlevel_topn_lists[nes_order], stats = generankings, GSEAresult)
                 ggsave(file = paste0(scratch_path, "/figures/supplemental/11_GSEAtable_",rna_region, ".",reg,".",feat,".svg"),
-                    plot = plot, width = 4, height = 10, device = svg)
+                    plot = plot, width = 6, height = 10, device = svglite::svglite)
         }
         
     }

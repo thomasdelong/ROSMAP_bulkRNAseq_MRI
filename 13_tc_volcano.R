@@ -99,6 +99,7 @@ p <- ggplot(data, aes(x = middletemporal.GrayVol_norm, y = neuronal_index))+
 print(cor(data$middletemporal.GrayVol_norm, data$neuronal_index))
 print(summary(lm(data, formula='middletemporal.GrayVol_norm ~ neuronal_index')))
 
+
 ggsave(paste0(out_dir, "/13_tc_volume_vs_index.svg"), p, width = 6.5, height = 6, device = svglite::svglite)
 
 p <- ggplot(data, aes(y = middletemporal.GrayVol_norm, x = neuronal_index))+
